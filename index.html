@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番茄钟</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      background-color: #1A1A2E;
+      color: #FFFFFF;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .title {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 16px;
+    }
+
+    .timer-container {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      margin: 20px 0;
+    }
+
+    .progress-ring {
+      transform: rotate(-90deg);
+      width: 200px;
+      height: 200px;
+    }
+
+    .progress-ring__background {
+      fill: none;
+      stroke: #16213E;
+      stroke-width: 8;
+    }
+
+    .progress-ring__progress {
+      fill: none;
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s ease;
+    }
+
+    .timer-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Segoe UI', Roboto Mono, monospace;
+      font-size: 48px;
+      font-weight: bold;
+    }
+
+    .mode-tabs {
+      display: flex;
+      gap: 16px;
+      margin: 16px 0;
+    }
+
+    .mode-tab {
+      padding: 8px 16px;
+      background: transparent;
+      border: none;
+      color: #A0A0A0;
+      font-size: 14px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .mode-tab:hover {
+      color: #FFFFFF;
+    }
+
+    .mode-tab.active {
+      color: #FFFFFF;
+      border-bottom-color: currentColor;
+    }
+
+    .controls {
+      display: flex;
+      gap: 16px;
+      margin: 24px 0;
+    }
+
+    .btn {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background-color: #E74C3C;
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 0 20px rgba(231, 76, 60, 0.5);
+    }
+
+    .btn-secondary {
+      background-color: #16213E;
+      color: #A0A0A0;
+    }
+
+    .btn-secondary:hover {
+      background-color: #1F2B47;
+    }
+
+    .stats {
+      background-color: #16213E;
+      border-radius: 12px;
+      padding: 16px 24px;
+      margin-top: 16px;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .stats-title {
+      font-size: 14px;
+      color: #A0A0A0;
+      margin-bottom: 12px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      text-align: center;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #A0A0A0;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="title">番茄钟</div>
+
+  <div class="timer-container">
+    <svg class="progress-ring" viewBox="0 0 200 200">
+      <circle class="progress-ring__background" cx="100" cy="100" r="90"/>
+      <circle class="progress-ring__progress" cx="100" cy="100" r="90"/>
+    </svg>
+    <div class="timer-display">25:00</div>
+  </div>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="work">专注</button>
+    <button class="mode-tab" data-mode="shortBreak">短休息</button>
+    <button class="mode-tab" data-mode="longBreak">长休息</button>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="startBtn">开始</button>
+    <button class="btn btn-secondary" id="resetBtn">重置</button>
+    <button class="btn btn-secondary" id="skipBtn">跳过</button>
+  </div>
+
+  <div class="stats">
+    <div class="stats-title">今日统计</div>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <span class="stat-value" id="todayCount">0</span>
+        <span class="stat-label">完成番茄</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-value" id="weekCount">0</span>
+        <span class="stat-label">本周番茄</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-value" id="streakDays">0</span>
+        <span class="stat-label">连续天数</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const progressCircle = document.querySelector('.progress-ring__progress');
+    const timerDisplay = document.querySelector('.timer-display');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const skipBtn = document.getElementById('skipBtn');
+    const modeTabs = document.querySelectorAll('.mode-tab');
+    const todayCountEl = document.getElementById('todayCount');
+    const weekCountEl = document.getElementById('weekCount');
+
+    let circumference = 2 * Math.PI * 90;
+    progressCircle.style.strokeDasharray = circumference;
+
+    let currentMode = 'work';
+    let isRunning = false;
+    let remainingSeconds = 25 * 60;
+    let totalSeconds = 25 * 60;
+    let pomodoroCount = 0;
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function updateDisplay(remaining, progress, color) {
+      timerDisplay.textContent = formatTime(remaining);
+      const offset = circumference * (1 - progress);
+      progressCircle.style.strokeDashoffset = offset;
+      progressCircle.style.stroke = color;
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      modeTabs.forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.mode === mode);
+      });
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (isRunning) {
+        window.electronAPI.pauseTimer();
+        startBtn.textContent = '继续';
+      } else {
+        window.electronAPI.startTimer();
+        startBtn.textContent = '暂停';
+      }
+      isRunning = !isRunning;
+    });
+
+    resetBtn.addEventListener('click', () => {
+      window.electronAPI.resetTimer();
+      startBtn.textContent = '开始';
+      isRunning = false;
+    });
+
+    skipBtn.addEventListener('click', () => {
+      window.electronAPI.skipTimer();
+      startBtn.textContent = '开始';
+      isRunning = false;
+    });
+
+    modeTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const mode = tab.dataset.mode;
+        setMode(mode);
+        window.electronAPI.switchMode(mode);
+      });
+    });
+
+    window.electronAPI.onTimerUpdate((data) => {
+      remainingSeconds = data.remaining;
+      totalSeconds = data.mode === 'work' ? 25 * 60 :
+                     data.mode === 'shortBreak' ? 5 * 60 : 15 * 60;
+      pomodoroCount = data.pomodoroCount;
+      updateDisplay(data.remaining, data.progress, data.color);
+      setMode(data.mode);
+      todayCountEl.textContent = pomodoroCount;
+      weekCountEl.textContent = pomodoroCount;
+    });
+  </script>
+</body>
+</html>
